@@ -86,5 +86,19 @@ describe('MentorOfferSchema', () => {
       windows: [],
     });
     expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.hostsAsl).toBe(false);
+  });
+
+  it('keeps spoken and records ASL when the expert opts in', () => {
+    const parsed = MentorOfferSchema.safeParse({
+      hourlyRateDollars: 200,
+      services: ['session_1on1'],
+      hostsAsl: true,
+      videoRequest: { enabled: false },
+      timezone: 'UTC',
+      windows: [],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.hostsAsl).toBe(true);
   });
 });

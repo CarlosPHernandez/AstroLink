@@ -8,18 +8,14 @@ import {
 } from '@/components/activate/activate-shell';
 import { FormAlert } from '@/components/forms/form-alert';
 import {
+  offerTimezoneChoices,
+  type OfferTimezoneId,
+} from '@/lib/expert-offer/timezones';
+import {
   MentorOfferSchema,
   OFFERED_SERVICE_IDS,
   type MentorOffer,
 } from '@/lib/expert-offer/schema';
-
-export const OFFER_TIMEZONES = [
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'UTC',
-] as const;
 
 const WEEKDAYS = [
   { weekday: 0, label: 'Sunday' },
@@ -31,11 +27,7 @@ const WEEKDAYS = [
   { weekday: 6, label: 'Saturday' },
 ] as const;
 
-const SERVICE_OPTIONS = [
-  { id: 'session_1on1', label: 'Live 1:1' },
-  { id: 'pre_call_brief', label: 'Pre-call brief' },
-  { id: 'extended_session', label: 'Extended session' },
-] as const;
+const SERVICE_OPTIONS = [{ id: 'session_1on1', label: 'Live 1:1' }] as const;
 
 export const SERVICES_COPY =
   'Choose what buyers can book. You can change this later in settings.';
@@ -48,12 +40,13 @@ const VIDEO_MESSAGE =
   'Enter a personal video price between $25 and $500, and a delivery window of 3 to 14 days.';
 
 type ServiceId = (typeof OFFERED_SERVICE_IDS)[number];
-type TimezoneId = (typeof OFFER_TIMEZONES)[number];
+type TimezoneId = OfferTimezoneId;
 
 export type DayTimes = { start: string; end: string };
 
 export type OfferFieldsValue = {
   services: ServiceId[];
+  hostsAsl: boolean;
   personalVideo: boolean;
   videoPriceDollars: string;
   slaDays: string;
@@ -63,6 +56,7 @@ export type OfferFieldsValue = {
 
 type OfferApi = {
   services?: string[];
+  hostsAsl?: boolean;
   videoRequest?: { enabled: boolean; priceCents?: number; slaDays?: number };
   timezone?: string | null;
   windows?: { weekday: number; startMinute: number; endMinute: number }[];
@@ -76,6 +70,7 @@ function blankDays(): DayTimes[] {
 export function blankOfferFields(): OfferFieldsValue {
   return {
     services: [],
+    hostsAsl: false,
     personalVideo: false,
     videoPriceDollars: '',
     slaDays: '',
@@ -120,6 +115,7 @@ export function offerFieldsFromApi(data: OfferApi): OfferFieldsValue {
   const timezone = data.timezone?.trim() || 'America/Chicago';
   return {
     services: (data.services ?? []).filter(isServiceId),
+    hostsAsl: data.hostsAsl === true,
     personalVideo: Boolean(video?.enabled),
     videoPriceDollars:
       video?.enabled && typeof video.priceCents === 'number'
@@ -163,6 +159,7 @@ export function buildMentorOffer(
   const parsed = MentorOfferSchema.safeParse({
     hourlyRateDollars,
     services: fields.services,
+    hostsAsl: fields.hostsAsl,
     videoRequest: fields.personalVideo
       ? {
           enabled: true as const,
@@ -268,6 +265,17 @@ export function OfferServicesFields({
         <label className="activate-payout-option">
           <input
             type="checkbox"
+            name="hostsAsl"
+            checked={value.hostsAsl}
+            disabled={disabled}
+            data-testid="offer-hosts-asl"
+            onChange={(event) => onChange({ ...value, hostsAsl: event.target.checked })}
+          />
+          <span>ASL 1:1 video sessions</span>
+        </label>
+        <label className="activate-payout-option">
+          <input
+            type="checkbox"
             name="personalVideo"
             checked={value.personalVideo}
             disabled={disabled}
@@ -326,9 +334,7 @@ export function OfferHoursFields({
   onChange: (next: OfferFieldsValue) => void;
   disabled?: boolean;
 }) {
-  const zones: string[] = (OFFER_TIMEZONES as readonly string[]).includes(value.timezone)
-    ? [...OFFER_TIMEZONES]
-    : [value.timezone, ...OFFER_TIMEZONES];
+  const zones = offerTimezoneChoices(value.timezone);
 
   function updateDay(weekday: number, key: keyof DayTimes, nextValue: string) {
     onChange({
@@ -356,8 +362,8 @@ export function OfferHoursFields({
           className={activateInputClass}
         >
           {zones.map((zone) => (
-            <option key={zone} value={zone}>
-              {zone}
+            <option key={zone.id} value={zone.id}>
+              {zone.label}
             </option>
           ))}
         </select>

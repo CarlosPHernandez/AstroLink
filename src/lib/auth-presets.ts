@@ -31,6 +31,14 @@ export const AUTH_PRESETS = {
   }
 >;
 
+/** Unlisted ASL signup demo; matches `20261118130000_seed_sheila_demo_mentor.sql`. */
+export const SHEILA_DEMO_PRESET = {
+  email: 'sheila-demo@astrolink.ai',
+  fullName: 'Sheila Demo',
+  role: 'mentor' as const,
+  userId: 'a0000006-0000-4000-8000-000000000006',
+};
+
 /** Dual-device demo mentor; matches `20260605120000_seed_carlos_demo_mentor.sql`. */
 export const DEMO_MENTOR_PRESET = {
   email: 'carlosphernandez2020@gmail.com',
@@ -48,6 +56,9 @@ export function resolvePresetLogin(email: string): {
   const normalized = email.trim().toLowerCase();
   if (normalized === DEMO_MENTOR_PRESET.email) {
     return { ...DEMO_MENTOR_PRESET, isPreset: true };
+  }
+  if (normalized === SHEILA_DEMO_PRESET.email) {
+    return { ...SHEILA_DEMO_PRESET, isPreset: true };
   }
   if (normalized === AUTH_PRESETS.mentor.email) {
     return { ...AUTH_PRESETS.mentor, isPreset: true };

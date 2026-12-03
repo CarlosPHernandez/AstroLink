@@ -200,6 +200,7 @@ export function ActivateSetupClient({
         />
         <ActivateStepProgress currentStep={step} />
         <ActivateCard>
+          <div key={step} className="activate-step-panel">
           {step === 0 && (
             <div>
               <h2 className="activate-section-title">Welcome, {firstName}</h2>
@@ -576,6 +577,7 @@ export function ActivateSetupClient({
               </StepNav>
             </div>
           )}
+          </div>
         </ActivateCard>
       </div>
     </ActivatePageFrame>
