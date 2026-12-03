@@ -17,6 +17,7 @@ type QueryResult<T> = {
 type MentorOfferRow = {
   live_session_price_cents: number;
   offered_services: string[] | null;
+  offered_session_languages: string[] | null;
   video_requests_enabled: boolean;
   video_request_price_cents: number;
   video_request_sla_days: number;
@@ -63,11 +64,12 @@ type WindowQuery = {
 };
 
 const MENTOR_COLUMNS =
-  'live_session_price_cents, offered_services, video_requests_enabled, video_request_price_cents, video_request_sla_days, timezone';
+  'live_session_price_cents, offered_services, offered_session_languages, video_requests_enabled, video_request_price_cents, video_request_sla_days, timezone';
 
 export type StoredMentorOffer = {
   hourlyRateDollars: number;
   services: MentorOffer['services'];
+  hostsAsl: boolean;
   videoRequest: MentorOffer['videoRequest'];
   timezone: string;
   windows: MentorOffer['windows'];
@@ -146,6 +148,7 @@ export async function getMentorOffer(mentorId: string): Promise<StoredMentorOffe
   return {
     hourlyRateDollars: Math.round(row.live_session_price_cents / 100),
     services: (row.offered_services ?? []) as MentorOffer['services'],
+    hostsAsl: (row.offered_session_languages ?? []).includes('asl'),
     videoRequest: videoRequestFromRow(row),
     timezone: row.timezone?.trim() || DEFAULT_TIMEZONE,
     windows: windowsFromRows(listed.data),
@@ -157,6 +160,7 @@ export async function saveMentorOffer(mentorId: string, offer: MentorOffer): Pro
     .update({
       live_session_price_cents: offer.hourlyRateDollars * 100,
       offered_services: offer.services,
+      offered_session_languages: offer.hostsAsl ? ['spoken', 'asl'] : ['spoken'],
       ...videoColumns(offer),
       timezone: offer.timezone,
     })

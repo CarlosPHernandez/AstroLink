@@ -10,7 +10,6 @@ test.describe('Landing search hero (Variation B)', () => {
 
     await expect(page.getByTestId('landing-hero-title')).toBeVisible();
     await expect(page.getByTestId('landing-hero-title')).toContainText(/1-on-1 with people who have done the work/i);
-    await expect(page.getByTestId('landing-hero-proof')).toContainText(/\/ 15 min/i);
     await expect(page.getByTestId('landing-hero-experts-cta')).toBeVisible();
     await expect(page.getByTestId('landing-hero-assessment-cta')).toBeVisible();
     await expect(page.getByTestId('landing-hero-search')).toBeVisible();
@@ -98,7 +97,6 @@ test.describe('Landing search hero (Variation B)', () => {
     const box = await hero.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.height).toBeLessThan(720);
-    await expect(page.getByTestId('landing-hero-proof')).toBeVisible();
     await expect(page.getByTestId('landing-hero-experts-cta')).toBeVisible();
     await expect(page.getByTestId('site-header-browse-cta-mobile')).toBeVisible();
   });

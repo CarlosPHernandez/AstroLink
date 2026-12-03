@@ -9,6 +9,7 @@ type DashboardSessionTranscriptProps = {
   mentorName: string;
   menteeName: string;
   viewerRole: 'mentee' | 'mentor' | 'admin';
+  sessionLanguage?: 'spoken' | 'asl';
   testIdPrefix: string;
 };
 
@@ -17,6 +18,7 @@ export function DashboardSessionTranscript({
   mentorName,
   menteeName,
   viewerRole,
+  sessionLanguage,
   testIdPrefix,
 }: DashboardSessionTranscriptProps) {
   const [open, setOpen] = useState(false);
@@ -38,6 +40,7 @@ export function DashboardSessionTranscript({
             mentorName={mentorName}
             menteeName={menteeName}
             viewerRole={viewerRole}
+            sessionLanguage={sessionLanguage}
           />
         </div>
       ) : null}

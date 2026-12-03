@@ -46,6 +46,53 @@ export type SettlementFacts = {
   amountCents: number;
 };
 
+/**
+ * ASL has no speech transcript. Zero utterances are not a failed call.
+ * Both people present → completed. Unknown attendance stays on hold so a
+ * no-show is not paid. meeting.ended does not record who joined.
+ */
+export function decideAslSettlement(facts: {
+  menteeJoined: boolean | null;
+  mentorJoined: boolean | null;
+}): { decision: SettlementDecision; confidence: number; rationale: string } {
+  const aslNote = 'This session was in ASL, so a speech transcript was not used.';
+
+  if (facts.menteeJoined === true && facts.mentorJoined === true) {
+    return {
+      decision: 'completed',
+      confidence: 1,
+      rationale: `Both people attended. ${aslNote}`,
+    };
+  }
+  if (facts.menteeJoined === false && facts.mentorJoined !== false) {
+    return {
+      decision: 'no_show_buyer',
+      confidence: 1,
+      rationale: `The buyer was recorded as not present. ${aslNote}`,
+    };
+  }
+  if (facts.mentorJoined === false && facts.menteeJoined !== false) {
+    return {
+      decision: 'no_show_expert',
+      confidence: 1,
+      rationale: `The expert was recorded as not present. ${aslNote}`,
+    };
+  }
+  if (facts.menteeJoined === false && facts.mentorJoined === false) {
+    return {
+      decision: 'dispute_hold',
+      confidence: 1,
+      rationale: `Neither person was recorded as present. ${aslNote}`,
+    };
+  }
+  return {
+    decision: 'dispute_hold',
+    confidence: 1,
+    rationale:
+      'Attendance was not recorded. This session was in ASL, so a missing speech transcript is not a failed call. Payout stays on hold until both people are confirmed present.',
+  };
+}
+
 export function buildSettlementPrompt(facts: SettlementFacts): string {
   return [
     `Booked duration minutes: ${facts.bookedDurationMinutes}`,

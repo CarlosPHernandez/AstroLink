@@ -56,6 +56,7 @@ export const BookBodySchema = z
       .string()
       .regex(OFFER_SLUG_RE, { message: 'Invalid offer.' })
       .optional(),
+    sessionLanguage: z.enum(['spoken', 'asl']).optional(),
   })
   .superRefine((data, ctx) => {
     const isChris = data.campaign === CHRIS_BOOKING_CAMPAIGN_QUERY;

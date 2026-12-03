@@ -33,16 +33,6 @@ export default function LandingHero({ rateFloorLabel }: { rateFloorLabel: string
       aria-labelledby="landing-hero-title"
     >
       <div className="max-w-[800px] mx-auto px-md sm:px-lg text-center">
-        <p
-          className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.18em] text-[var(--landing-accent)]"
-          data-testid="landing-hero-eyebrow"
-        >
-          <span
-            className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--landing-accent)]"
-            aria-hidden
-          />
-          Verified expert network · Live 1:1 · Aerospace
-        </p>
 
         <h1
           id="landing-hero-title"
@@ -62,20 +52,6 @@ export default function LandingHero({ rateFloorLabel }: { rateFloorLabel: string
           an intro, book when you are ready. A real conversation — not a search result.
         </p>
 
-        <p className="mt-3 text-sm text-[var(--landing-text)] max-w-[46ch] mx-auto text-pretty">
-          For students, career-switchers, and teams who want a real conversation instead of another
-          forum thread.
-        </p>
-
-        <p
-          className="mt-4 text-[12px] sm:text-[13px] font-medium text-[var(--landing-text)]"
-          data-testid="landing-hero-proof"
-        >
-          <span className="sm:hidden">From {rateFloorLabel} · Verified · Intro on every profile</span>
-          <span className="hidden sm:inline">
-            Verified · Published rates from {rateFloorLabel} · Intro video on every profile
-          </span>
-        </p>
 
         <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-6">
           <Link

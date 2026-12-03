@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applySettlementPolicy,
   buildSettlementPrompt,
+  decideAslSettlement,
   isSettlementDecision,
 } from './session-settlement';
 
@@ -31,6 +32,29 @@ describe('isSettlementDecision', () => {
   it('accepts only the five settlement decisions', () => {
     expect(isSettlementDecision('completed')).toBe(true);
     expect(isSettlementDecision('refund_now')).toBe(false);
+  });
+});
+
+describe('decideAslSettlement', () => {
+  it('marks the session completed when both people attended, with no speech required', () => {
+    expect(decideAslSettlement({ menteeJoined: true, mentorJoined: true })).toEqual({
+      decision: 'completed',
+      confidence: 1,
+      rationale: expect.stringContaining('Both people attended'),
+    });
+  });
+
+  it('holds payout when attendance was not recorded', () => {
+    const result = decideAslSettlement({ menteeJoined: null, mentorJoined: null });
+    expect(result.decision).toBe('dispute_hold');
+    expect(result.rationale).toContain('not a failed call');
+    expect(applySettlementPolicy(result.decision).payoutEligible).toBe(false);
+  });
+
+  it('records a buyer no-show without asking a model about speech', () => {
+    expect(decideAslSettlement({ menteeJoined: false, mentorJoined: true }).decision).toBe(
+      'no_show_buyer',
+    );
   });
 });
 

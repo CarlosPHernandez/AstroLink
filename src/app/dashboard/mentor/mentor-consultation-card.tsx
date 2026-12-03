@@ -148,6 +148,7 @@ export function MentorConsultationCard({
               mentorName={mentorName}
               menteeName={booking.menteeName}
               viewerRole="mentor"
+              sessionLanguage={booking.sessionLanguage}
               testIdPrefix={`mentor-booking-${booking.id}`}
             />
           </div>

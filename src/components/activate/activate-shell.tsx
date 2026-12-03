@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import '@/components/activate/activate-flow.css';
 
@@ -26,18 +25,19 @@ export function ActivateBrandHeader({
   return (
     <header className="mb-10 flex w-full flex-col items-center">
       <Link href="/" className="mb-8" aria-label="AstroLink home">
-        <Image
-          src="/logo.jpg"
+        <img
+          src="/astrolink-wordmark.svg"
           alt="AstroLink"
-          width={220}
-          height={60}
+          width={112}
+          height={29}
           className="activate-logo"
-          priority
         />
       </Link>
       {/* Block stack only — no max-w-md/lg (spacing token collision). */}
-      <h1 className="activate-title">{title}</h1>
-      {subtitle ? <p className="activate-subtitle">{subtitle}</p> : null}
+      <div className="activate-intro">
+        <h1 className="activate-title">{title}</h1>
+        {subtitle ? <p className="activate-subtitle">{subtitle}</p> : null}
+      </div>
     </header>
   );
 }

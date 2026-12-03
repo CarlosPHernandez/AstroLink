@@ -3,14 +3,10 @@
 import { useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import type { ZodError } from 'zod';
 import { ExpertApplicationSchema, OFFERED_SERVICE_IDS } from '@/lib/expert-offer/schema';
-
-const TIMEZONES = [
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'UTC',
-] as const;
+import {
+  OFFER_TIMEZONE_OPTIONS,
+  type OfferTimezoneId,
+} from '@/lib/expert-offer/timezones';
 
 const WEEKDAYS = [
   { weekday: 0, label: 'Sunday' },
@@ -22,11 +18,7 @@ const WEEKDAYS = [
   { weekday: 6, label: 'Saturday' },
 ] as const;
 
-const SERVICE_OPTIONS = [
-  { id: 'session_1on1', label: 'Live 1:1' },
-  { id: 'pre_call_brief', label: 'Pre-call brief' },
-  { id: 'extended_session', label: 'Extended session' },
-] as const;
+const SERVICE_OPTIONS = [{ id: 'session_1on1', label: 'Live 1:1' }] as const;
 
 const SUCCESS_COPY =
   'Application received. If we move forward, you will get an email to finish setup. AstroLink reviews every application before an expert appears in the directory.';
@@ -110,7 +102,7 @@ export function ApplyForm() {
   const [personalVideo, setPersonalVideo] = useState(false);
   const [videoPrice, setVideoPrice] = useState('');
   const [slaDays, setSlaDays] = useState('');
-  const [timezone, setTimezone] = useState<(typeof TIMEZONES)[number]>('America/New_York');
+  const [timezone, setTimezone] = useState<OfferTimezoneId>('America/New_York');
   const [days, setDays] = useState<DayTimes[]>(() => WEEKDAYS.map(() => ({ start: '', end: '' })));
 
   function fieldId(name: string): string {
@@ -444,12 +436,12 @@ export function ApplyForm() {
           disabled={submitting}
           aria-invalid={fieldErrors.timezone ? true : undefined}
           aria-describedby={fieldErrors.timezone ? fieldId('timezone-error') : undefined}
-          onChange={(event) => setTimezone(event.target.value as (typeof TIMEZONES)[number])}
+          onChange={(event) => setTimezone(event.target.value as OfferTimezoneId)}
           className={inputClass}
         >
-          {TIMEZONES.map((zone) => (
-            <option key={zone} value={zone}>
-              {zone}
+          {OFFER_TIMEZONE_OPTIONS.map((zone) => (
+            <option key={zone.id} value={zone.id}>
+              {zone.label}
             </option>
           ))}
         </select>

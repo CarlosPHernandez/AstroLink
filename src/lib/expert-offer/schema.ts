@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const OFFERED_SERVICE_IDS = ['session_1on1', 'pre_call_brief', 'extended_session'] as const;
+export const OFFERED_SERVICE_IDS = ['session_1on1'] as const;
 
 export const MAX_WINDOWS = 14;
 
@@ -56,7 +56,11 @@ const offerFields = {
 };
 
 /** Live offer. Windows may be empty so a mentor can clear hours. */
-export const MentorOfferSchema = z.object(offerFields);
+export const MentorOfferSchema = z.object({
+  ...offerFields,
+  /** Signup and settings only. Public applications do not collect this. */
+  hostsAsl: z.boolean().default(false),
+});
 
 export type MentorOffer = z.infer<typeof MentorOfferSchema>;
 

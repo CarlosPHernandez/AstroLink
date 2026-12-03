@@ -46,6 +46,7 @@ export interface BookingSessionView {
   /** Booked call length; drives Daily eject_after_elapsed on join tokens. */
   durationMinutes: number | null;
   briefing: BriefingPayload | null;
+  sessionLanguage: 'spoken' | 'asl';
 }
 
 function resolveSessionRole(params: {
@@ -118,7 +119,7 @@ export async function getBookingForSession(
   const { data, error } = await supabaseAdmin
     .from('bookings')
     .select(
-      'id, status, daily_room_url, mentee_id, mentor_id, scheduled_at, duration_minutes, briefing_json, mentors(full_name), users!bookings_mentee_id_fkey(full_name, preferred_locale)',
+      'id, status, daily_room_url, mentee_id, mentor_id, scheduled_at, duration_minutes, briefing_json, session_language, mentors(full_name), users!bookings_mentee_id_fkey(full_name, preferred_locale)',
     )
     .eq('id', bookingId)
     .single();
@@ -183,6 +184,7 @@ export async function getBookingForSession(
       scheduledAt: data.scheduled_at,
       durationMinutes,
       briefing: (data.briefing_json as BriefingPayload | null) ?? null,
+      sessionLanguage: data.session_language === 'asl' ? 'asl' : 'spoken',
     },
     forbidden: false,
   };

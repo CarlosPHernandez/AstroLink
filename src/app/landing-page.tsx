@@ -30,7 +30,7 @@ export default function LandingPage({ experts }: { experts: ListedExpert[] }) {
 
       <footer className="border-t border-[color:var(--landing-border)] py-10 sm:py-16 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:pb-16">
         <div className="max-w-[1200px] mx-auto px-md sm:px-lg flex flex-col sm:flex-row justify-between items-center gap-5 sm:gap-6">
-          <span className="font-landing-wordmark text-sm text-[var(--landing-text)]">AstroLink</span>
+          <span className="font-landing-wordmark text-sm text-[var(--landing-text)]">Astro-Link</span>
           <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-[var(--landing-muted)] text-xs">
             <Link
               href="/assessment"

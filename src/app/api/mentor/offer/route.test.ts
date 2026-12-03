@@ -86,6 +86,7 @@ describe('GET /api/mentor/offer', () => {
     await expect(response.json()).resolves.toEqual({
       hourlyRateDollars: 150,
       services: ['session_1on1'],
+      hostsAsl: false,
       videoRequest: { enabled: false },
       timezone: 'America/Chicago',
       windows: [],
@@ -173,6 +174,7 @@ describe('PATCH /api/mentor/offer', () => {
     expect(mentorUpdate).toHaveBeenCalledTimes(1);
     const update = mentorUpdate.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(update.live_session_price_cents).toBe(15000);
+    expect(update.offered_session_languages).toEqual(['spoken']);
     expect(update).not.toHaveProperty('is_listed');
     expect(update).not.toHaveProperty('compliance_status');
     expect(mentorEq).toHaveBeenCalledWith('id', mentorUserId);
@@ -186,5 +188,37 @@ describe('PATCH /api/mentor/offer', () => {
       },
     ]);
     expect(writes).toEqual(['insert', 'delete']);
+  });
+
+  it('saves spoken and asl when the expert opts in', async () => {
+    mockRequireMentorSession.mockResolvedValue({
+      ok: true,
+      session: {
+        userId: mentorUserId,
+        role: 'mentor',
+        email: 'chris@astrolink.ai',
+        fullName: 'Chris Sembroski',
+      },
+    });
+
+    const mentorUpdate = vi.fn(() => ({
+      eq: vi.fn().mockResolvedValue({ data: null, error: null }),
+    }));
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'mentors') return { update: mentorUpdate };
+      return {
+        delete: () => ({ eq: () => ({ not: async () => ({ data: null, error: null }) }) }),
+        insert: () => ({
+          select: async () => ({ data: [{ id: 'window-1' }], error: null }),
+        }),
+      };
+    });
+
+    const { PATCH } = await import('./route');
+    const response = await PATCH(patchRequest({ ...validBody, hostsAsl: true }));
+
+    expect(response.status).toBe(200);
+    const update = mentorUpdate.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(update.offered_session_languages).toEqual(['spoken', 'asl']);
   });
 });

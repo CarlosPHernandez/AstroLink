@@ -7,9 +7,9 @@
   --activate-title-max: 28rem;
   --activate-sub-max: 24rem;
   min-height: 100dvh;
-  background: #ffffff;
-  color: var(--color-on-surface, #1a1b1f);
-  font-family: var(--font-body-md, Inter, system-ui, sans-serif);
+  background: #f7f8fa;
+  color: #171a1f;
+  font-family: var(--font-montserrat), Montserrat, sans-serif;
 }
 
 .activate-flow .activate-form-max {
@@ -19,14 +19,15 @@
 
 .activate-flow .activate-logo {
   display: block;
-  height: 3.25rem;
-  width: auto;
+  width: min(100%, 9.5rem);
+  height: auto;
   object-fit: contain;
+  animation: activate-enter 0.45s ease both;
 }
 
 @media (min-width: 640px) {
   .activate-flow .activate-logo {
-    height: 3.75rem;
+    width: min(100%, 10.5rem);
   }
 }
 
@@ -37,31 +38,34 @@
   color: var(--color-on-surface, #1a1b1f);
 }
 
+.activate-flow .activate-intro {
+  width: 100%;
+  text-align: left;
+}
+
 .activate-flow .activate-title {
   display: block;
   width: 100%;
-  max-width: var(--activate-title-max);
-  margin: 0 auto;
-  font-size: clamp(1.5rem, 3vw, 1.875rem);
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  text-align: center;
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-align: left;
   text-wrap: balance;
-  color: var(--color-on-surface, #1a1b1f);
+  color: #171a1f;
 }
 
 .activate-flow .activate-subtitle {
   display: block;
   width: 100%;
-  max-width: var(--activate-sub-max);
-  margin: 0.75rem auto 0;
-  font-size: 0.9375rem;
-  line-height: 1.6;
+  margin: 0.75rem 0 0;
+  font-size: 1.0625rem;
+  line-height: 1.5;
   font-weight: 400;
-  text-align: center;
+  text-align: left;
   text-wrap: pretty;
-  color: var(--color-on-surface-variant, #414755);
+  color: #66717f;
 }
 
 /* Chris-style skew segments */
@@ -90,41 +94,41 @@
 
 .activate-flow .activate-step-caption {
   margin-top: 0.75rem;
-  font-size: 0.6875rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   text-align: center;
-  color: var(--color-on-surface-variant, #414755);
+  color: #171a1f;
 }
 
 .activate-flow .activate-label {
   display: block;
-  margin-bottom: 0.5rem;
-  font-size: 0.6875rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-on-surface-variant, #414755);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #171a1f;
 }
 
 .activate-flow .activate-input {
   width: 100%;
   min-height: 3rem;
-  border: 0;
-  border-bottom: 1px solid var(--color-outline-variant, #c1c6d7);
-  border-radius: 0;
-  background: transparent;
-  padding: 0.75rem 0;
+  border: 1px solid #dde2ea;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  padding: 0.75rem 0.875rem;
   font-size: 1rem;
   line-height: 1.5;
-  color: var(--color-on-surface, #1a1b1f);
-  transition: border-color 0.15s ease;
+  color: #171a1f;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .activate-flow .activate-input:focus {
   outline: none;
-  border-bottom-color: var(--color-primary, #0058bc);
+  border-color: #1859d4;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #1859d4 18%, transparent);
 }
 
 .activate-flow .activate-input-readonly {
@@ -208,19 +212,42 @@
 }
 
 .activate-flow .activate-section-title {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.25;
+  font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--color-on-surface, #1a1b1f);
+  color: #171a1f;
   margin: 0;
 }
 
 .activate-flow .activate-section-copy {
   margin: 0.5rem 0 0;
-  font-size: 0.9375rem;
-  line-height: 1.6;
-  color: var(--color-on-surface-variant, #414755);
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #66717f;
   text-wrap: pretty;
+}
+
+.activate-flow .activate-step-panel {
+  animation: activate-enter 0.32s ease both;
+}
+
+@keyframes activate-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activate-flow .activate-logo,
+  .activate-flow .activate-step-panel {
+    animation: none;
+  }
 }
 
 .activate-flow .activate-field-stack {

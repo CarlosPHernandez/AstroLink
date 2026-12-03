@@ -29,6 +29,7 @@ export interface MentorBookingView {
   briefing: BriefingPayload | null;
   durationMinutes?: number;
   offerTitle?: string | null;
+  sessionLanguage?: 'spoken' | 'asl';
   pathAssessment?: MentorPathAssessmentSummary | null;
 }
 

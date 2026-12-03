@@ -23,6 +23,7 @@ import { FormAlert } from '@/components/forms/form-alert';
 import { CHRIS_BOOKING_CAMPAIGN_QUERY } from '@/lib/chris-campaign/chris-campaign-constants';
 import { getChrisCampaignDurationMinutes } from '@/lib/chris-campaign/chris-booking-mode';
 import { BookBodySchema } from '@/lib/book-request-schema';
+import { mentorOffersAsl } from '@/lib/session-language';
 import { getDashboardPathForRole, getPostBookingDashboardPath } from '@/lib/dashboard-paths';
 import { bookingOfferBackNav } from '@/lib/expert-offers/path';
 import { formatMoney } from '@/lib/format';
@@ -67,6 +68,7 @@ type BookingFormState = {
   scheduledAt: string;
   // Variable duration for live sessions (slider in price summary). 15min min, up to 120.
   durationMinutes: number;
+  sessionLanguage: 'spoken' | 'asl' | null;
 };
 
 type BookingOffer = {
@@ -118,89 +120,6 @@ function CheckoutProgress({ step, skipPayments }: { step: 1 | 2; skipPayments?: 
 
 const expertAvatarClass =
   'relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-outline-variant bg-surface-container-low';
-
-function SessionFormatPicker({
-  value,
-  onChange,
-}: {
-  value: BookingFormState['serviceType'];
-  onChange: (v: BookingFormState['serviceType']) => void;
-}) {
-  const options: {
-    id: BookingFormState['serviceType'];
-    title: string;
-    description: string;
-    icon: string;
-    priceHint: string;
-  }[] = [
-    {
-      id: 'session_1on1',
-      title: 'Live 1:1 session',
-      description: 'Video call with your expert (15 min minimum, adjustable up to 2 hours).',
-      icon: 'videocam',
-      priceHint: 'Expert rate applies',
-    },
-    {
-      id: 'pre_call_brief',
-      title: 'Pre-call brief only',
-      description: 'Written objectives and context — no live call.',
-      icon: 'description',
-      priceHint: formatMoney(PRE_CALL_BRIEF_ADDON_CENTS),
-    },
-  ];
-
-  return (
-    <div
-      className="grid sm:grid-cols-2 gap-3"
-      role="radiogroup"
-      aria-label="Session type"
-    >
-      {options.map((opt) => {
-        const selected = value === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => onChange(opt.id)}
-            className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer ${
-              selected
-                ? 'border-primary bg-primary-fixed/30 shadow-[0_0_0_1px_rgba(0,88,188,0.08)]'
-                : 'border-outline-variant bg-surface-container-lowest hover:border-outline hover:bg-surface-container-low'
-            }`}
-          >
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <span
-                className={`material-symbols-outlined text-[22px] ${
-                  selected ? 'text-primary' : 'text-on-surface-variant'
-                }`}
-              >
-                {opt.icon}
-              </span>
-              <span
-                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                  selected ? 'border-primary bg-primary' : 'border-outline-variant'
-                }`}
-              >
-                {selected ? (
-                  <span className="material-symbols-outlined text-on-primary text-[14px]">
-                    check
-                  </span>
-                ) : null}
-              </span>
-            </div>
-            <p className="text-body-md font-semibold text-on-surface">{opt.title}</p>
-            <p className="text-label-md text-on-surface-variant mt-1 leading-snug">
-              {opt.description}
-            </p>
-            <p className="text-label-sm font-mono text-primary mt-3">{opt.priceHint}</p>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 function CheckoutSummary({
   mentor,
@@ -392,6 +311,7 @@ export default function BookingClient({
       : chrisCampaign
         ? chrisDurationMinutes
         : prefillDurationMinutes,
+    sessionLanguage: null,
   });
 
   useEffect(() => {
@@ -504,6 +424,16 @@ export default function BookingClient({
   }, [pendingSlug, experts, mentor]);
 
   const needsExpert = form.serviceType === 'session_1on1';
+  const needsLanguageChoice =
+    !offer &&
+    !chrisCampaign &&
+    needsExpert &&
+    Boolean(activeMentor) &&
+    mentorOffersAsl(activeMentor?.offeredSessionLanguages);
+
+  useEffect(() => {
+    setForm((prev) => (prev.sessionLanguage == null ? prev : { ...prev, sessionLanguage: null }));
+  }, [activeMentor?.id]);
   const pickerVisible = !offer && !chrisCampaign && needsExpert && showPicker;
   const backNav = bookingOfferBackNav({
     chrisCampaign,
@@ -569,6 +499,11 @@ export default function BookingClient({
   const step: 1 | 2 = checkout?.clientSecret ? 2 : 1;
 
   const submitBooking = async () => {
+    if (needsLanguageChoice && !form.sessionLanguage) {
+      setFieldErrors({ sessionLanguage: ['Choose Spoken or ASL for this session.'] });
+      setError('Choose Spoken or ASL for this session.');
+      return;
+    }
     const payload = offer
       ? {
           mentorId: activeMentor?.id,
@@ -585,6 +520,9 @@ export default function BookingClient({
           goals: form.goals,
           background: form.background,
           durationMinutes: chrisCampaign ? chrisDurationMinutes : form.durationMinutes,
+          ...(needsLanguageChoice && form.sessionLanguage
+            ? { sessionLanguage: form.sessionLanguage }
+            : {}),
           ...(chrisCampaign ? { campaign: CHRIS_BOOKING_CAMPAIGN_QUERY } : {}),
           ...(applyCompGrant && canApplyComp && compGrant
             ? { applyCompGrantId: compGrant.id }
@@ -923,14 +861,62 @@ export default function BookingClient({
                     </section>
                   ) : (
                     <section>
-                      <h2 className={sectionTitleClass}>Session type</h2>
-                      <p className={sectionHintClass}>Choose how you want to work with an expert.</p>
-                      <SessionFormatPicker
-                        value={form.serviceType}
-                        onChange={(serviceType) => {
-                          setForm({ ...form, serviceType });
-                        }}
-                      />
+                      <h2 className={sectionTitleClass}>Session</h2>
+                      <p className={sectionHintClass}>
+                        Live 1:1 video. A written pre-call brief is included.
+                      </p>
+                      {needsLanguageChoice ? (
+                        <div
+                          className="mt-4 grid gap-3 sm:grid-cols-2"
+                          role="radiogroup"
+                          aria-required="true"
+                          aria-label="Session language"
+                          data-testid="booking-session-language"
+                        >
+                          <p className="sm:col-span-2 text-label-sm text-on-surface-variant">
+                            This expert can take the call in Spoken or ASL. Choose one to continue.
+                            ASL is signing on camera. AstroLink does not translate signs.
+                          </p>
+                          {(
+                            [
+                              ['spoken', 'Spoken'],
+                              ['asl', 'ASL'],
+                            ] as const
+                          ).map(([id, label]) => {
+                            const selected = form.sessionLanguage === id;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                role="radio"
+                                aria-checked={selected}
+                                data-testid={`booking-language-${id}`}
+                                onClick={() => {
+                                  setForm({ ...form, sessionLanguage: id });
+                                  setFieldErrors((prev) => {
+                                    if (!prev.sessionLanguage) return prev;
+                                    const next = { ...prev };
+                                    delete next.sessionLanguage;
+                                    return next;
+                                  });
+                                  setError(null);
+                                }}
+                                className={`rounded-xl border px-4 py-3 text-left text-body-md font-semibold ${
+                                  selected
+                                    ? 'border-primary bg-primary-fixed/30 text-on-surface'
+                                    : 'border-outline-variant bg-surface-container-lowest text-on-surface'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                          <FieldError
+                            id="booking-language-error"
+                            message={firstFieldError(fieldErrors, 'sessionLanguage')}
+                          />
+                        </div>
+                      ) : null}
                     </section>
                   )}
 
@@ -1035,7 +1021,7 @@ export default function BookingClient({
                     <button
                       type="button"
                       data-testid="booking-submit"
-                      disabled={loading}
+                      disabled={loading || (needsLanguageChoice && !form.sessionLanguage)}
                       onClick={() => void submitBooking()}
                       className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-label-md font-medium text-on-primary hover:opacity-90 disabled:opacity-40 transition-opacity"
                     >

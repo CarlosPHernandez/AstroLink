@@ -318,6 +318,7 @@ export default function MenteeDashboardClient({
               mentorName={booking.mentorName}
               menteeName={session.fullName}
               viewerRole="mentee"
+              sessionLanguage={booking.sessionLanguage}
               testIdPrefix={`booking-past-${booking.id}`}
             />
             <PostSessionReviewClient

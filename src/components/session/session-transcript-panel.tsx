@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { ASL_NO_SPEECH_TRANSCRIPT } from '@/lib/session-language';
 import {
   honestyCopyForPhase,
   resolveTranscriptHonestyPhase,
@@ -64,6 +65,39 @@ async function fetchTranscript(bookingId: string): Promise<LoadOutcome> {
 }
 
 export function SessionTranscriptPanel({
+  bookingId,
+  mentorName,
+  menteeName,
+  viewerRole,
+  sessionLanguage,
+}: {
+  bookingId: string;
+  mentorName: string;
+  menteeName: string;
+  viewerRole: 'mentee' | 'mentor' | 'admin';
+  sessionLanguage?: 'spoken' | 'asl';
+}) {
+  if (sessionLanguage === 'asl') {
+    return (
+      <p
+        className="text-body-md text-on-surface-variant mb-6"
+        data-testid="session-transcript-asl"
+      >
+        {ASL_NO_SPEECH_TRANSCRIPT}
+      </p>
+    );
+  }
+  return (
+    <SpeechTranscriptPanel
+      bookingId={bookingId}
+      mentorName={mentorName}
+      menteeName={menteeName}
+      viewerRole={viewerRole}
+    />
+  );
+}
+
+function SpeechTranscriptPanel({
   bookingId,
   mentorName,
   menteeName,

@@ -2,6 +2,18 @@
 
 All notable changes to AstroLink are documented in this file.
 
+## [0.24.0.0] - 2026-12-03
+
+### Added
+- An expert can offer ASL on a live 1:1. Spoken stays on the menu. The guest must choose Spoken or ASL before paying, and that choice is stored on the booking.
+- Confirmation email, the session page, and the room repeat the same choice. An ASL session says captions are speech, not a translation of signs.
+- When an ASL call ends, the recap says the session was in ASL. It does not wait for a speech transcript and does not invent a summary of the signs.
+- Activation setup uses the AstroLink wordmark, and the hours list includes Arizona, Alaska, and Hawaii.
+
+### Changed
+- The landing footer wordmark reads Astro-Link. The hero no longer shows the eyebrow, the audience line, or the price proof line.
+- Expert setup no longer offers a separate pre-call brief or extended session. The written brief stays included with every live 1:1.
+
 ## [0.23.0.0] - 2026-10-08
 
 ### Added

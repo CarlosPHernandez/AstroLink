@@ -63,6 +63,7 @@ export type Database = {
           path_assessment_id: string | null
           scheduled_at: string
           service_type: Database["public"]["Enums"]["service_type"]
+          session_language: "spoken" | "asl"
           status: Database["public"]["Enums"]["booking_status"]
           stripe_payment_intent_id: string
         }
@@ -86,6 +87,7 @@ export type Database = {
           path_assessment_id?: string | null
           scheduled_at: string
           service_type: Database["public"]["Enums"]["service_type"]
+          session_language?: "spoken" | "asl"
           status?: Database["public"]["Enums"]["booking_status"]
           stripe_payment_intent_id: string
         }
@@ -109,6 +111,7 @@ export type Database = {
           path_assessment_id?: string | null
           scheduled_at?: string
           service_type?: Database["public"]["Enums"]["service_type"]
+          session_language?: "spoken" | "asl"
           status?: Database["public"]["Enums"]["booking_status"]
           stripe_payment_intent_id?: string
         }

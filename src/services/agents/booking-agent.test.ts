@@ -677,6 +677,60 @@ describe('BookingAgent (immediate-capture payments, platform-only)', () => {
       expect(result.bookingId).toBe('booking-1');
     });
 
+    it('requires Spoken or ASL when the expert offers both', async () => {
+      mockMentorSingle.mockResolvedValue({
+        data: {
+          ...approvedMentor,
+          timezone: null,
+          offered_session_languages: ['spoken', 'asl'],
+        },
+        error: null,
+      });
+
+      const agent = new BookingAgent();
+      const error = await agent
+        .bookSession({
+          menteeId: 'mentee-1',
+          mentorId: 'mentor-1',
+          serviceType: 'session_1on1',
+          scheduledAt: '2030-01-15T18:00:00.000Z',
+          menteeGoals: goals,
+          menteeBackground: background,
+        })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(ExpertOfferBookingError);
+      expect((error as Error).message).toBe('Choose Spoken or ASL for this session.');
+      expect(mockBookingInsert).not.toHaveBeenCalled();
+    });
+
+    it('stores asl when the guest chooses it', async () => {
+      mockMentorSingle.mockResolvedValue({
+        data: {
+          ...approvedMentor,
+          timezone: null,
+          offered_session_languages: ['spoken', 'asl'],
+        },
+        error: null,
+      });
+
+      const agent = new BookingAgent();
+      const result = await agent.bookSession({
+        menteeId: 'mentee-1',
+        mentorId: 'mentor-1',
+        serviceType: 'session_1on1',
+        scheduledAt: '2030-01-15T18:00:00.000Z',
+        menteeGoals: goals,
+        menteeBackground: background,
+        sessionLanguage: 'asl',
+      });
+
+      expect(result.bookingId).toBe('booking-1');
+      expect(mockBookingInsertRow).toHaveBeenCalledWith(
+        expect.objectContaining({ session_language: 'asl' }),
+      );
+    });
+
     it('rejects session_1on1 when offered services omit it', async () => {
       mockMentorSingle.mockResolvedValue({
         data: {

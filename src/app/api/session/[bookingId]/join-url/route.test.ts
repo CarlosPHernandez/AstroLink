@@ -41,6 +41,7 @@ function buildBooking(
     scheduledAt,
     durationMinutes: 30,
     briefing: null,
+    sessionLanguage: 'spoken',
     ...overrides,
   };
 }

@@ -104,6 +104,46 @@ describe('GET /api/session/[bookingId]/recap', () => {
     mockAuditSelect.mockResolvedValue({ data: [], error: null });
   });
 
+  it('returns the ASL statement without waiting on a translation', async () => {
+    mockBookingMaybeSingle.mockResolvedValueOnce({
+      data: {
+        id: 'booking-1',
+        mentee_id: 'mentee-1',
+        mentor_id: 'mentor-1',
+        status: 'completed',
+        session_language: 'asl',
+      },
+      error: null,
+    });
+    mockSessionMaybeSingle.mockResolvedValueOnce({
+      data: {
+        summary_json: {
+          session_summary: 'This session was in ASL. There is no speech summary.',
+          key_insights: [],
+          action_items: [],
+          mentor_feedback_prompt: '',
+          recommended_next_session: '',
+        },
+        transcript_available: false,
+        duration_seconds: 1800,
+        completed_at: '2026-06-06T00:00:00Z',
+      },
+      error: null,
+    });
+
+    const response = await GET(new Request('http://localhost'), {
+      params: Promise.resolve({ bookingId: 'booking-1' }),
+    });
+    const json = await response.json();
+
+    expect(json.ready).toBe(true);
+    expect(json.sessionLanguage).toBe('asl');
+    expect(json.transcriptAvailable).toBe(false);
+    expect(json.translationPending).toBe(false);
+    expect(json.recap.session_summary).toContain('This session was in ASL');
+    expect(mockTranslationsSelect).not.toHaveBeenCalled();
+  });
+
   it('returns ready:false when session row is missing', async () => {
     mockSessionMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
 
