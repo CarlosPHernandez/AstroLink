@@ -92,6 +92,8 @@ export interface Mentor {
   compliance_status: ComplianceStatus;
   /** Shown on public directory when true and compliance_status is approved */
   is_listed: boolean;
+  /** spoken, or spoken plus asl. Missing means spoken only. */
+  offered_session_languages?: string[] | null;
   created_at: string;
 }
 
