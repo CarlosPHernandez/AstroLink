@@ -13,12 +13,23 @@ import { isSessionBriefing, resolveSessionObjectives } from '@/lib/briefing-disp
 import type { PostSessionOutput } from '@/lib/types';
 import { firstDisplayName } from '@/lib/display-name';
 import { formatSessionWhen } from '@/lib/format';
+import { sessionLanguageNotice } from '@/lib/session-language';
 import {
   getMediaOriginSnapshot,
   MEDIA_ORIGIN_SERVER_SNAPSHOT,
   subscribeMediaOrigin,
 } from '@/lib/media-origin';
 import { resolveRecapDisplay } from '@/lib/session-recap-honesty-display';
+
+function SessionLanguageLine({ language }: { language: BookingSessionView['sessionLanguage'] }) {
+  const notice = sessionLanguageNotice(language);
+  return (
+    <p data-testid="session-language-line" className="mb-4 text-body-md text-on-surface">
+      {notice.sentence}
+      {notice.captionNote ? ` ${notice.captionNote}` : ''}
+    </p>
+  );
+}
 
 const PROVISION_POLL_MS = 5000;
 const PROVISION_TIMEOUT_MS = 120_000;
@@ -27,6 +38,7 @@ type SessionRecapResponse = {
   ready: boolean;
   recap: PostSessionOutput | null;
   transcriptAvailable: boolean;
+  sessionLanguage?: 'spoken' | 'asl';
   locale?: string;
   localized?: boolean;
   translationPending?: boolean;
@@ -40,6 +52,7 @@ function SessionRecapPanel({ bookingId }: { bookingId: string }) {
   const [translationPending, setTranslationPending] = useState(false);
   const [translationFailed, setTranslationFailed] = useState(false);
   const [transcriptAvailable, setTranscriptAvailable] = useState(false);
+  const [sessionLanguage, setSessionLanguage] = useState<'spoken' | 'asl'>('spoken');
   const [ungroundedRecap, setUngroundedRecap] = useState(false);
 
   useEffect(() => {
@@ -66,10 +79,13 @@ function SessionRecapPanel({ bookingId }: { bookingId: string }) {
         setTranslationPending(Boolean(data.translationPending));
         setTranslationFailed(Boolean(data.translationFailed));
         setTranscriptAvailable(Boolean(data.transcriptAvailable));
+        const language = data.sessionLanguage === 'asl' ? 'asl' : 'spoken';
+        setSessionLanguage(language);
 
         const display = resolveRecapDisplay({
           hasRecap: Boolean(data.ready && data.recap),
           transcriptAvailable: Boolean(data.transcriptAvailable),
+          sessionLanguage: language,
         });
 
         if (display.showRecap && data.recap) {
@@ -116,12 +132,18 @@ function SessionRecapPanel({ bookingId }: { bookingId: string }) {
         ? 'Loading your recap…'
         : translationPending
           ? 'Translating recap… This refreshes automatically.'
-          : ungroundedRecap
+          : sessionLanguage === 'asl'
             ? resolveRecapDisplay({
-                hasRecap: true,
+                hasRecap: false,
                 transcriptAvailable,
-              }).banner ?? 'Recap is still generating. This refreshes automatically.'
-            : 'Recap is still generating. This refreshes automatically.';
+                sessionLanguage,
+              }).banner ?? 'Finishing your session note…'
+            : ungroundedRecap
+              ? resolveRecapDisplay({
+                  hasRecap: true,
+                  transcriptAvailable,
+                }).banner ?? 'Recap is still generating. This refreshes automatically.'
+              : 'Recap is still generating. This refreshes automatically.';
 
     return (
       <p className="text-body-md text-on-surface-variant mb-6" data-testid="session-recap-pending">
@@ -368,6 +390,7 @@ export default function SessionRoomClient({ booking }: { booking: BookingSession
           {booking.gate === 'too_early' && (
             <SessionGatePanel testId="session-too-early">
               <h3 className="text-headline-md font-bold text-on-surface mb-2">Not open yet</h3>
+              <SessionLanguageLine language={booking.sessionLanguage} />
               <p className="text-body-md text-on-surface-variant mb-6 text-pretty">
                 The video room opens at your scheduled start time (
                 <span suppressHydrationWarning>{formatSessionWhen(booking.scheduledAt)}</span>
@@ -385,6 +408,7 @@ export default function SessionRoomClient({ booking }: { booking: BookingSession
           {booking.gate === 'provisioning' && (
             <SessionGatePanel testId="session-provisioning">
               <h3 className="text-headline-md font-bold text-on-surface mb-2">Room preparing</h3>
+              <SessionLanguageLine language={booking.sessionLanguage} />
               <p className="text-body-md text-on-surface-variant mb-4">
                 Your private video room is being set up. This page refreshes automatically every few
                 seconds.
@@ -421,6 +445,8 @@ export default function SessionRoomClient({ booking }: { booking: BookingSession
             (booking.dailyRoomUrl || booking.e2eCaptionsStub) && (
             <div data-testid="session-join-ready" className="w-full">
               {booking.sessionRole === 'mentee' && !localeReady ? (
+                <>
+                <SessionLanguageLine language={booking.sessionLanguage} />
                 <CaptionLanguageGate
                   savedLocale={booking.menteePreferredLocale}
                   onContinue={(locale) => {
@@ -428,6 +454,7 @@ export default function SessionRoomClient({ booking }: { booking: BookingSession
                     setLocaleReady(true);
                   }}
                 />
+                </>
               ) : (
                 <DailyCallRoom booking={liveBooking} onEnded={handleCallEnded} />
               )}
@@ -458,7 +485,9 @@ export default function SessionRoomClient({ booking }: { booking: BookingSession
               <h3 className="text-headline-md font-bold text-on-surface mb-2">Session completed</h3>
               {fulfillment === 'running' ? (
                 <p className="text-body-md text-on-surface-variant mb-6" data-testid="session-complete-pending">
-                  Finishing your session and generating the AI recap…
+                  {booking.sessionLanguage === 'asl'
+                    ? 'Finishing your session…'
+                    : 'Finishing your session and generating the AI recap…'}
                 </p>
               ) : null}
               {fulfillment === 'error' ? (
@@ -483,6 +512,7 @@ export default function SessionRoomClient({ booking }: { booking: BookingSession
                     mentorName={booking.mentorName}
                     menteeName={booking.menteeName}
                     viewerRole={booking.sessionRole}
+                    sessionLanguage={booking.sessionLanguage}
                   />
                 </>
               ) : null}

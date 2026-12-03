@@ -13,14 +13,9 @@ export class SettlementAgent {
   private agentId = 'APX-12' as const;
 
   async settleFromFacts(bookingId: string, facts: SettlementFacts) {
-    const { data: existing } = await supabaseAdmin
-      .from('session_settlements')
-      .select('id')
-      .eq('booking_id', bookingId)
-      .maybeSingle();
-
-    if (existing?.id) {
-      return { skipped: true as const, reason: 'already_settled' };
+    const existing = await this.findExisting(bookingId);
+    if (existing) {
+      return existing;
     }
 
     const raw = await callLlmWithBackoff(() =>
@@ -57,17 +52,71 @@ export class SettlementAgent {
     const decision: SettlementDecision = isSettlementDecision(raw.decision)
       ? raw.decision
       : 'dispute_hold';
-    const policy = applySettlementPolicy(decision);
 
-    const { error: insertError } = await supabaseAdmin.from('session_settlements').insert({
-      booking_id: bookingId,
+    return this.persistSettlement(bookingId, {
       decision,
       confidence: raw.confidence,
       rationale: raw.rationale,
-      payout_eligible: policy.payoutEligible,
-      refund_recommended: policy.refundRecommended,
       provider: getLlmProvider(),
       model: llmFlashModel,
+    });
+  }
+
+  /** Deterministic settlement. Does not call a model. */
+  async settleRecordedDecision(
+    bookingId: string,
+    record: {
+      decision: SettlementDecision;
+      confidence: number;
+      rationale: string;
+    },
+  ) {
+    const existing = await this.findExisting(bookingId);
+    if (existing) {
+      return existing;
+    }
+
+    return this.persistSettlement(bookingId, {
+      ...record,
+      provider: 'rules',
+      model: null,
+    });
+  }
+
+  private async findExisting(bookingId: string) {
+    const { data: existing } = await supabaseAdmin
+      .from('session_settlements')
+      .select('id')
+      .eq('booking_id', bookingId)
+      .maybeSingle();
+
+    if (existing?.id) {
+      return { skipped: true as const, reason: 'already_settled' as const };
+    }
+    return null;
+  }
+
+  private async persistSettlement(
+    bookingId: string,
+    record: {
+      decision: SettlementDecision;
+      confidence: number;
+      rationale: string;
+      provider: string;
+      model: string | null;
+    },
+  ) {
+    const policy = applySettlementPolicy(record.decision);
+
+    const { error: insertError } = await supabaseAdmin.from('session_settlements').insert({
+      booking_id: bookingId,
+      decision: record.decision,
+      confidence: record.confidence,
+      rationale: record.rationale,
+      payout_eligible: policy.payoutEligible,
+      refund_recommended: policy.refundRecommended,
+      provider: record.provider,
+      model: record.model,
     });
 
     if (insertError) {
@@ -84,7 +133,7 @@ export class SettlementAgent {
       event: 'SESSION_SETTLED',
       ref_id: bookingId,
       payload: {
-        decision,
+        decision: record.decision,
         payout_eligible: policy.payoutEligible,
         refund_recommended: policy.refundRecommended,
       } as unknown as Json,
@@ -92,7 +141,7 @@ export class SettlementAgent {
 
     return {
       skipped: false as const,
-      decision,
+      decision: record.decision,
       ...policy,
     };
   }

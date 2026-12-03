@@ -10,6 +10,14 @@ const mockPersistTranscript = vi.hoisted(() => vi.fn());
 const mockTranslateSessionRecap = vi.hoisted(() => vi.fn());
 const mockUsersLookup = vi.hoisted(() => vi.fn());
 const mockSessionsMaybeSingle = vi.hoisted(() => vi.fn());
+const mockSessionsInsert = vi.hoisted(() => vi.fn());
+const mockSessionsUpdate = vi.hoisted(() => vi.fn());
+const mockSettleFromFacts = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ skipped: false, decision: 'completed' }),
+);
+const mockSettleRecordedDecision = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ skipped: false, decision: 'dispute_hold' }),
+);
 const mockAuditInsert = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/supabase', () => ({
@@ -55,6 +63,8 @@ vi.mock('@/lib/supabase', () => ({
           select: vi.fn(() => ({
             eq: vi.fn(() => ({ maybeSingle: mockSessionsMaybeSingle })),
           })),
+          insert: mockSessionsInsert,
+          update: vi.fn(() => ({ eq: mockSessionsUpdate })),
         };
       }
       if (table === 'audit_log') {
@@ -85,7 +95,8 @@ vi.mock('@/services/agents/session-agent', () => ({
 
 vi.mock('@/services/agents/settlement-agent', () => ({
   SettlementAgent: vi.fn(() => ({
-    settleFromFacts: vi.fn().mockResolvedValue({ skipped: false, decision: 'completed' }),
+    settleFromFacts: (...args: unknown[]) => mockSettleFromFacts(...args),
+    settleRecordedDecision: (...args: unknown[]) => mockSettleRecordedDecision(...args),
   })),
 }));
 
@@ -112,6 +123,7 @@ vi.mock('@/lib/transcript-translation/persist-transcript', async (importOriginal
 });
 
 import { isDailyTranscriptionEnabled } from '@/lib/daily';
+import { ASL_SESSION_RECAP_SUMMARY } from '@/lib/session-language';
 import {
   assertBookingEligibleForPostSession,
   fulfillBookingAfterMeetingEnded,
@@ -204,6 +216,44 @@ describe('fulfillBookingAfterMeetingEnded', () => {
     });
     expect(mockSynthesizeSession).not.toHaveBeenCalled();
   });
+
+  it('writes an ASL session note and does not wait for speech', async () => {
+    mockBookingMaybeSingle.mockResolvedValueOnce({
+      data: { ...bookingRow, session_language: 'asl' },
+      error: null,
+    });
+    mockSessionsMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockSessionsInsert.mockResolvedValueOnce({ error: null });
+
+    const result = await fulfillBookingAfterMeetingEnded({
+      room: 'astrolink-booking1',
+      start_ts: 1000,
+      end_ts: 1900,
+    });
+
+    expect(result).toMatchObject({
+      processed: true,
+      transcriptionDeferred: false,
+      aslRecap: 'written',
+    });
+    expect(mockSynthesizeSession).not.toHaveBeenCalled();
+    expect(mockSettleFromFacts).not.toHaveBeenCalled();
+    expect(mockSettleRecordedDecision).toHaveBeenCalledWith(
+      'booking-1',
+      expect.objectContaining({ decision: 'dispute_hold' }),
+    );
+    expect(mockSessionsInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        booking_id: 'booking-1',
+        transcript_available: false,
+        summary_json: expect.objectContaining({
+          session_summary: ASL_SESSION_RECAP_SUMMARY,
+          key_insights: [],
+          action_items: [],
+        }),
+      }),
+    );
+  });
 });
 
 describe('fulfillBookingAfterTranscriptReady', () => {
@@ -242,6 +292,29 @@ describe('fulfillBookingAfterTranscriptReady', () => {
     expect('transcriptFetchSkipped' in result && result.transcriptFetchSkipped).toBe(true);
     expect(mockFetchVtt).not.toHaveBeenCalled();
     expect(mockPersistTranscript).not.toHaveBeenCalled();
+  });
+
+  it('does not download a speech transcript for an ASL session', async () => {
+    mockBookingMaybeSingle.mockResolvedValueOnce({
+      data: { ...bookingRow, status: 'completed', session_language: 'asl' },
+      error: null,
+    });
+    mockSessionsMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockSessionsInsert.mockResolvedValueOnce({ error: null });
+
+    const result = await fulfillBookingAfterTranscriptReady({
+      transcriptId: 'tx_1',
+      roomName: 'astrolink-booking1',
+      durationSeconds: 1200,
+    });
+
+    expect(result).toMatchObject({
+      processed: true,
+      aslTranscriptSkipped: true,
+      aslRecap: 'written',
+    });
+    expect(mockFetchVtt).not.toHaveBeenCalled();
+    expect(mockSynthesizeSession).not.toHaveBeenCalled();
   });
 
   it('rejects cancelled bookings (2A)', async () => {
@@ -361,6 +434,24 @@ describe('fulfillBookingAfterTranscriptError', () => {
       expect.objectContaining({ bookingId: 'booking-1', utterances: [] }),
     );
   });
+
+  it('does not store an empty speech marker for an ASL session', async () => {
+    mockBookingMaybeSingle.mockResolvedValueOnce({
+      data: { ...bookingRow, status: 'completed', session_language: 'asl' },
+      error: null,
+    });
+    mockSessionsMaybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockSessionsInsert.mockResolvedValueOnce({ error: null });
+
+    const result = await fulfillBookingAfterTranscriptError({
+      roomName: 'astrolink-booking1',
+      error: 'deepgram timeout',
+    });
+
+    expect(result).toMatchObject({ aslTranscriptSkipped: true });
+    expect(mockPersistTranscript).not.toHaveBeenCalled();
+    expect(mockSynthesizeSession).not.toHaveBeenCalled();
+  });
 });
 
 describe('maybeRunSynthesisGate', () => {
@@ -380,6 +471,18 @@ describe('maybeRunSynthesisGate', () => {
     const result = await maybeRunSynthesisGate({ bookingId: 'booking-1' });
 
     expect(result).toEqual({ gateWaiting: true, reason: 'capture_pending' }); // capture_pending kept for gate semantics (booking not yet completed)
+  });
+
+  it('skips speech synthesis for an ASL session', async () => {
+    mockBookingSingle.mockResolvedValueOnce({
+      data: { status: 'completed', session_language: 'asl' },
+      error: null,
+    });
+
+    const result = await maybeRunSynthesisGate({ bookingId: 'booking-1' });
+
+    expect(result).toEqual({ gateSkipped: true, reason: 'asl_session' });
+    expect(mockSynthesizeSession).not.toHaveBeenCalled();
   });
 });
 

@@ -41,7 +41,7 @@ export async function GET(request: Request, context: RouteContext) {
 
   const { data: booking, error: bookingError } = await supabaseAdmin
     .from('bookings')
-    .select('id, mentee_id, mentor_id, status')
+    .select('id, mentee_id, mentor_id, status, session_language')
     .eq('id', bookingId)
     .maybeSingle();
 
@@ -75,6 +75,7 @@ export async function GET(request: Request, context: RouteContext) {
   ]);
 
   const menteePreferredLocale = menteeProfile.data?.preferred_locale ?? null;
+  const sessionLanguage = booking.session_language === 'asl' ? 'asl' : 'spoken';
 
   const localeParse = parseRecapLocaleQuery(
     searchParams,
@@ -101,6 +102,7 @@ export async function GET(request: Request, context: RouteContext) {
       ready: false,
       recap: null,
       transcriptAvailable: false,
+      sessionLanguage,
       locale: requestedLocale,
       localized: false,
       translationPending: false,
@@ -109,6 +111,23 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   const englishRecap = parsePostSessionOutput(sessionRow.summary_json);
+
+  if (sessionLanguage === 'asl') {
+    return NextResponse.json({
+      bookingId,
+      status: booking.status,
+      ready: englishRecap !== null,
+      recap: englishRecap,
+      transcriptAvailable: false,
+      durationSeconds: sessionRow.duration_seconds,
+      completedAt: sessionRow.completed_at,
+      sessionLanguage,
+      locale: 'en',
+      localized: false,
+      translationPending: false,
+      translationFailed: false,
+    });
+  }
   const fallbackChain = localeFallbackChain(requestedLocale);
   const translationLocales = fallbackChain.filter((locale) => locale !== 'en');
 
@@ -159,6 +178,7 @@ export async function GET(request: Request, context: RouteContext) {
     ready: resolved.recap !== null,
     recap: resolved.recap,
     transcriptAvailable: sessionRow.transcript_available,
+    sessionLanguage,
     durationSeconds: sessionRow.duration_seconds,
     completedAt: sessionRow.completed_at,
     locale: resolved.effectiveLocale,

@@ -22,6 +22,8 @@ import {
   TRANSLATION_AGENT_ID,
 } from '@/lib/transcript-translation/types';
 import { parsePostSessionOutput } from '@/lib/transcript-translation/recap-locale';
+import { aslSessionRecap, ASL_SESSION_RECAP_SUMMARY } from '@/lib/session-language';
+import { decideAslSettlement } from '@/lib/session-settlement';
 import { SessionAgent } from '@/services/agents/session-agent';
 import { SettlementAgent } from '@/services/agents/settlement-agent';
 import { TranslationAgent } from '@/services/agents/translation-agent';
@@ -41,7 +43,15 @@ type BookingRow = {
   mentee_id: string;
   mentor_id: string;
   duration_minutes: number | null;
+  session_language?: string | null;
 };
+
+const BOOKING_FULFILL_COLUMNS =
+  'id, status, stripe_payment_intent_id, daily_room_url, mentee_id, mentor_id, duration_minutes, session_language';
+
+function isAslBooking(booking: { session_language?: string | null }): boolean {
+  return booking.session_language === 'asl';
+}
 
 type SessionTranscriptRow = {
   id: string;
@@ -70,7 +80,7 @@ async function findBookingByDailyRoom(roomName: string): Promise<BookingRow | nu
 
   const { data: booking, error } = await supabaseAdmin
     .from('bookings')
-    .select('id, status, stripe_payment_intent_id, daily_room_url, mentee_id, mentor_id, duration_minutes')
+    .select(BOOKING_FULFILL_COLUMNS)
     .ilike('daily_room_url', `%/${normalizedRoom}`)
     .maybeSingle();
 
@@ -148,6 +158,58 @@ function durationMinutesFromUtterances(
   return Math.max(1, Math.round(lastEndMs / 60_000) || 1);
 }
 
+function isUniqueViolation(error: { code?: string } | null): boolean {
+  return error?.code === '23505';
+}
+
+/** Fixed ASL statement. transcript_available stays false: this is not a speech recap. */
+async function persistAslSessionRecap(bookingId: string, durationMinutes: number) {
+  const recap = aslSessionRecap();
+  const { data: existing, error: readError } = await supabaseAdmin
+    .from('sessions')
+    .select('id, summary_json')
+    .eq('booking_id', bookingId)
+    .maybeSingle();
+
+  if (readError) {
+    throw new Error(`sessions lookup failed: ${readError.message}`);
+  }
+
+  const parsed = parsePostSessionOutput(existing?.summary_json ?? null);
+  if (parsed?.session_summary === ASL_SESSION_RECAP_SUMMARY) {
+    return { aslRecap: 'exists' as const };
+  }
+
+  if (existing) {
+    const { error } = await supabaseAdmin
+      .from('sessions')
+      .update({
+        duration_seconds: durationMinutes * 60,
+        transcript_available: false,
+        summary_json: recap as unknown as Json,
+      })
+      .eq('booking_id', bookingId);
+    if (error) {
+      throw new Error(`Failed to update ASL session note: ${error.message}`);
+    }
+    return { aslRecap: 'updated' as const };
+  }
+
+  const { error } = await supabaseAdmin.from('sessions').insert({
+    booking_id: bookingId,
+    duration_seconds: durationMinutes * 60,
+    transcript_available: false,
+    summary_json: recap as unknown as Json,
+  });
+  if (error) {
+    if (isUniqueViolation(error)) {
+      return { aslRecap: 'exists' as const };
+    }
+    throw new Error(`Failed to insert ASL session note: ${error.message}`);
+  }
+  return { aslRecap: 'written' as const };
+}
+
 async function captureOrCompleteBooking(booking: BookingRow) {
   // Immediate-capture model: payment already captured at booking time.
   // Session end only advances status to completed (tx bookkeeping already recorded at success).
@@ -182,12 +244,16 @@ export async function maybeRunSynthesisGate(params: {
 
   const { data: booking, error: bookingError } = await supabaseAdmin
     .from('bookings')
-    .select('status')
+    .select('status, session_language')
     .eq('id', params.bookingId)
     .single();
 
   if (bookingError || !booking) {
     throw new Error(`Booking not found for synthesis gate: ${params.bookingId}`);
+  }
+
+  if (isAslBooking(booking)) {
+    return { gateSkipped: true as const, reason: 'asl_session' as const };
   }
 
   if (booking.status !== 'completed') {
@@ -371,6 +437,17 @@ async function fulfillBookingAfterMeetingEndedForRow(
 
   await settleBookingBestEffort(booking, durationMinutes);
 
+  if (isAslBooking(booking)) {
+    const aslRecap = await persistAslSessionRecap(booking.id, durationMinutes);
+    return {
+      processed: true as const,
+      bookingId: booking.id,
+      alreadyProcessed: alreadyCompleted,
+      transcriptionDeferred: false,
+      ...aslRecap,
+    };
+  }
+
   const gateResult = isDailyTranscriptionEnabled()
     ? await maybeRunSynthesisGate({ bookingId: booking.id, durationMinutes })
     : null;
@@ -393,6 +470,16 @@ async function settleBookingBestEffort(booking: BookingRow, actualDurationMinute
       .maybeSingle();
 
     const agent = new SettlementAgent();
+    if (isAslBooking(booking)) {
+      // Join flags are not stored. Unknown attendance holds payout; it does not call a model.
+      const recorded = decideAslSettlement({
+        menteeJoined: null,
+        mentorJoined: null,
+      });
+      await agent.settleRecordedDecision(booking.id, recorded);
+      return;
+    }
+
     await agent.settleFromFacts(booking.id, {
       bookedDurationMinutes: booking.duration_minutes ?? actualDurationMinutes,
       actualDurationMinutes,
@@ -411,8 +498,9 @@ async function settleBookingBestEffort(booking: BookingRow, actualDurationMinute
 }
 
 /**
- * Idempotent D1 fulfillment after Daily reports meeting.ended:
- * session completion + Gemini settlement. Recap synthesis waits for a stored transcript.
+ * Idempotent fulfillment after Daily reports meeting.ended.
+ * Spoken recap synthesis waits for a stored transcript.
+ * ASL writes a fixed session note and does not call a model.
  */
 export async function fulfillBookingAfterMeetingEnded(payload: MeetingEndedPayload) {
   const roomName = payload.room.trim();
@@ -435,7 +523,7 @@ export async function fulfillBookingAfterMeetingEndedForBooking(
 ) {
   const { data: booking, error } = await supabaseAdmin
     .from('bookings')
-    .select('id, status, stripe_payment_intent_id, daily_room_url, mentee_id, mentor_id, duration_minutes')
+    .select(BOOKING_FULFILL_COLUMNS)
     .eq('id', bookingId)
     .single();
 
@@ -506,6 +594,19 @@ export async function fulfillBookingAfterTranscriptReady(payload: TranscriptRead
     };
   }
 
+  if (isAslBooking(booking)) {
+    const durationMinutes = payload.durationSeconds
+      ? Math.max(1, Math.round(payload.durationSeconds / 60))
+      : Math.max(1, booking.duration_minutes ?? 1);
+    const aslRecap = await persistAslSessionRecap(booking.id, durationMinutes);
+    return {
+      processed: true,
+      bookingId: booking.id,
+      aslTranscriptSkipped: true,
+      ...aslRecap,
+    };
+  }
+
   const durationMinutes = payload.durationSeconds
     ? Math.max(1, Math.round(payload.durationSeconds / 60))
     : undefined;
@@ -573,6 +674,19 @@ export async function fulfillBookingAfterTranscriptError(payload: TranscriptErro
       bookingId: booking.id,
       reason: eligibility.reason,
       status: eligibility.status,
+    };
+  }
+
+  if (isAslBooking(booking)) {
+    const aslRecap = await persistAslSessionRecap(
+      booking.id,
+      Math.max(1, booking.duration_minutes ?? 1),
+    );
+    return {
+      processed: true,
+      bookingId: booking.id,
+      aslTranscriptSkipped: true,
+      ...aslRecap,
     };
   }
 
