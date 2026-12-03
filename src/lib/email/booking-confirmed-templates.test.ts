@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildMenteeConfirmationEmail } from '@/lib/email/booking-confirmed-templates';
+import {
+  buildMenteeConfirmationEmail,
+  buildMentorConfirmationEmail,
+} from '@/lib/email/booking-confirmed-templates';
 
 vi.mock('@/lib/app-url', () => ({
   getAppBaseUrl: () => 'https://astro-link.space',
@@ -29,6 +32,22 @@ describe('buildMenteeConfirmationEmail', () => {
     expect(email.html).toContain('Expert session (30 min)');
     expect(email.html).toContain('Times shown in UTC');
     expect(email.attachment?.filename).toBe('astrolink-session.ics');
+    expect(email.html).toContain('This session is spoken.');
+  });
+
+  it('tells both sides when the session is in ASL', () => {
+    const email = buildMenteeConfirmationEmail({
+      ...baseContext,
+      sessionLanguage: 'asl',
+    });
+    expect(email.html).toContain('This session is in ASL.');
+    expect(email.html).toContain('Captions are speech, not a translation of signs.');
+    const mentorEmail = buildMentorConfirmationEmail({
+      ...baseContext,
+      sessionLanguage: 'asl',
+    });
+    expect(mentorEmail.html).toContain('This session is in ASL.');
+    expect(mentorEmail.html).toContain('Captions are speech, not a translation of signs.');
   });
 
   it('renders Chris campaign confirmation as a date-only Admit One ticket with no calendar attachment', () => {

@@ -117,6 +117,7 @@ export async function POST(request: Request) {
       menteeEmail: session.email,
       assessmentToken: body.assessmentToken,
       offerSlug: body.offerSlug,
+      sessionLanguage: body.sessionLanguage,
     });
 
     if (!result.skipPayment) {

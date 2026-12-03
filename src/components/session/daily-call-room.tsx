@@ -7,6 +7,7 @@ import { CaptionRail } from '@/components/session/caption-rail';
 import { SessionCallTimer } from '@/components/session/session-call-timer';
 import { useDailyCall } from '@/components/session/use-daily-call';
 import { useLiveCaptions } from '@/components/session/use-live-captions';
+import { sessionLanguageNotice } from '@/lib/session-language';
 import { resolveViewerLocale } from '@/lib/transcript-translation/caption-direction';
 import type { BookingSessionView } from '@/lib/booking-access';
 import type { TranscriptUtterance } from '@/lib/transcript-translation/types';
@@ -146,6 +147,7 @@ export function DailyCallRoom({ booking, onEnded }: DailyCallRoomProps) {
     handleUtteranceRef.current = captions.handleUtterance;
   }, [captions.handleUtterance]);
 
+  const languageNotice = sessionLanguageNotice(booking.sessionLanguage);
   const local = daily.participants.find((p) => p.local);
   const remotes = daily.participants.filter((p) => !p.local);
 
@@ -158,6 +160,13 @@ export function DailyCallRoom({ booking, onEnded }: DailyCallRoomProps) {
       data-testid="session-daily-call"
       className="relative mx-auto flex w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm"
     >
+      <p
+        data-testid="session-language-line"
+        className="border-b border-outline-variant px-4 py-2 text-label-sm text-on-surface"
+      >
+        {languageNotice.sentence}
+        {languageNotice.captionNote ? ` ${languageNotice.captionNote}` : ''}
+      </p>
       <div className="relative flex min-h-[360px] flex-col gap-2 p-2 sm:flex-row">
         {daily.status === 'joining' && (
           <p className="absolute inset-0 z-10 flex items-center justify-center bg-surface-container-lowest/80 text-body-md text-on-surface-variant">

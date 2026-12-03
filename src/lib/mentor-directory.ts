@@ -27,6 +27,8 @@ export interface ListedExpert {
   videoRequestsEnabled?: boolean;
   videoRequestPriceCents?: number;
   videoRequestSlaDays?: number;
+  /** Missing means spoken only. */
+  offeredSessionLanguages?: string[];
 }
 
 function hasPublicSupabaseConfig(): boolean {
@@ -62,6 +64,7 @@ export function mentorToListedExpert(mentor: Mentor): ListedExpert {
     videoRequestsEnabled: Boolean(mentor.video_requests_enabled),
     videoRequestPriceCents: mentor.video_request_price_cents ?? 0,
     videoRequestSlaDays: mentor.video_request_sla_days ?? 7,
+    offeredSessionLanguages: mentor.offered_session_languages ?? ['spoken'],
   };
 }
 

@@ -7,6 +7,7 @@ import { getChrisCampaignId } from '@/lib/chris-campaign/chris-campaign-config';
 import { CHRIS_SESSION_DURATION_MINUTES } from '@/lib/chris-campaign/chris-campaign-constants';
 import { resolveMentorBriefTeaser } from '@/lib/notification-brief-teaser';
 import { formatOfferBookingLabel } from '@/lib/expert-offers/label';
+import { sessionLanguageNotice } from '@/lib/session-language';
 import type { ServiceType } from '@/lib/types';
 
 const UTC_DISCLAIMER =
@@ -89,7 +90,14 @@ export type BookingEmailContext = {
   menteeEmail: string;
   mentorName: string;
   mentorEmail: string;
+  sessionLanguage?: string | null;
 };
+
+function languageBlock(language: string | null | undefined): string {
+  const notice = sessionLanguageNotice(language);
+  const note = notice.captionNote ? ` ${escapeHtml(notice.captionNote)}` : '';
+  return `<p>${escapeHtml(notice.sentence)}${note}</p>`;
+}
 
 export function buildMenteeConfirmationEmail(ctx: BookingEmailContext): {
   subject: string;
@@ -203,6 +211,7 @@ export function buildMenteeConfirmationEmail(ctx: BookingEmailContext): {
     <p>You're booked with <strong>${escapeHtml(ctx.mentorName)}</strong>.</p>
     <p><strong>When:</strong> ${escapeHtml(when)}<br/>
     <strong>Service:</strong> ${escapeHtml(serviceLabel)}</p>
+    ${languageBlock(ctx.sessionLanguage)}
     <p><strong>Your goals:</strong> ${escapeHtml(goals)}</p>
     <p>${UTC_DISCLAIMER}</p>
     <p><a href="${escapeHtml(dashboardUrl)}">View your dashboard</a></p>
@@ -253,6 +262,7 @@ export function buildMentorConfirmationEmail(ctx: BookingEmailContext): {
     <p><strong>${escapeHtml(ctx.menteeName)}</strong> booked a session with you.</p>
     <p><strong>When:</strong> ${escapeHtml(when)}<br/>
     <strong>Service:</strong> ${escapeHtml(serviceLabel)}</p>
+    ${languageBlock(ctx.sessionLanguage)}
     <p><strong>Buyer goals:</strong> ${escapeHtml(goals)}</p>
     ${teaserBlock}
     <p>${UTC_DISCLAIMER}</p>

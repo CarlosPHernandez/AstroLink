@@ -51,6 +51,7 @@ import {
 import { getOrCreateStripeCustomerForMentee } from '@/lib/stripe-customer';
 import { stripe } from '@/lib/stripe';
 import { supabaseAdmin } from '@/lib/supabase';
+import { resolveBookingSessionLanguage } from '@/lib/session-language';
 import { MatchingOutput, ServiceType } from '@/lib/types';
 
 type BookSessionParams = {
@@ -72,6 +73,7 @@ type BookSessionParams = {
   guestInviteId?: string;
   menteeEmail?: string;
   offerSlug?: string;
+  sessionLanguage?: 'spoken' | 'asl';
 };
 
 type LoadedOffer = OfferSnapshot & {
@@ -188,6 +190,7 @@ export class BookingAgent {
                 full_name: string;
                 timezone: string | null;
                 offered_services: string[] | null;
+                offered_session_languages: string[] | null;
                 expert_offers_enabled: boolean | null;
               } | null;
               error: { message: string } | null;
@@ -197,7 +200,7 @@ export class BookingAgent {
       }
     )
       .select(
-        'stripe_connect_account_id, live_session_price_cents, is_listed, compliance_status, slug, full_name, timezone, offered_services, expert_offers_enabled',
+        'stripe_connect_account_id, live_session_price_cents, is_listed, compliance_status, slug, full_name, timezone, offered_services, offered_session_languages, expert_offers_enabled',
       )
       .eq('id', finalMentorId)
       .single();
@@ -262,6 +265,15 @@ export class BookingAgent {
           )
         : params.durationMinutes;
     const serviceType = offer ? 'packaged_offer' : params.serviceType;
+    const sessionLanguage = resolveBookingSessionLanguage({
+      serviceType,
+      isPackagedOffer: Boolean(offer),
+      offered: mentor.offered_session_languages,
+      requested: params.sessionLanguage,
+    });
+    if (!sessionLanguage.ok) {
+      throw new ExpertOfferBookingError(sessionLanguage.message);
+    }
 
     if (params.guestInviteId) {
       if (offer) {
@@ -456,6 +468,7 @@ export class BookingAgent {
       // Persist chosen duration for variable sessions (prorated price already used for PI).
       // Defaults via migration for legacy rows; new bookings always provide from slider.
       duration_minutes: storedDurationMinutes,
+      session_language: sessionLanguage.language,
       ...(params.campaignId ? { campaign_id: params.campaignId } : {}),
       ...((guestInviteReferrer ?? params.marketingReferrer)
         ? { marketing_referrer: guestInviteReferrer ?? params.marketingReferrer }
