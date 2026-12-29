@@ -517,6 +517,41 @@ export type Database = {
           },
         ]
       }
+      booking_messages: {
+        Row: {
+          author_user_id: string
+          body: string
+          booking_id: string
+          created_at: string
+          id: string
+          read_at: string | null
+        }
+        Insert: {
+          author_user_id: string
+          body: string
+          booking_id: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+        }
+        Update: {
+          author_user_id?: string
+          body?: string
+          booking_id?: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_messages_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expert_reviews: {
         Row: {
           approved_at: string | null

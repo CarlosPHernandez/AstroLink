@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { unreadNoteBookingIds } from '@/lib/booking-message-store';
 import type {
   MentorBookingView,
   MentorPathAssessmentSummary,
@@ -97,6 +98,10 @@ export async function listMentorBookings(mentorId: string): Promise<MentorBookin
       if (fallback.error || !fallback.data) {
         return [];
       }
+      const unreadNotes = await unreadNoteBookingIds(
+        fallback.data.map((row) => row.id),
+        mentorId,
+      );
       return fallback.data.map((row) => {
         const mentee = row.users as { full_name: string } | null;
         return {
@@ -112,12 +117,18 @@ export async function listMentorBookings(mentorId: string): Promise<MentorBookin
           durationMinutes: row.duration_minutes ?? undefined,
           offerTitle: (row.offer_snapshot as { title?: string } | null)?.title ?? null,
           sessionLanguage: row.session_language === 'asl' ? 'asl' : 'spoken',
+          hasUnreadNote: unreadNotes.has(row.id),
           pathAssessment: null,
         };
       });
     }
     return [];
   }
+
+  const unreadNotes = await unreadNoteBookingIds(
+    data.map((row) => row.id),
+    mentorId,
+  );
 
   return data.map((row) => {
     const mentee = row.users as { full_name: string } | null;
@@ -139,6 +150,7 @@ export async function listMentorBookings(mentorId: string): Promise<MentorBookin
       durationMinutes: row.duration_minutes ?? undefined,
       offerTitle: (row.offer_snapshot as { title?: string } | null)?.title ?? null,
       sessionLanguage: row.session_language === 'asl' ? 'asl' : 'spoken',
+      hasUnreadNote: unreadNotes.has(row.id),
       pathAssessment: mapPathAssessment(assessmentJoin),
     };
   });

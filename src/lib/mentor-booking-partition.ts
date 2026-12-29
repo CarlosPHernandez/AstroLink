@@ -30,6 +30,7 @@ export interface MentorBookingView {
   durationMinutes?: number;
   offerTitle?: string | null;
   sessionLanguage?: 'spoken' | 'asl';
+  hasUnreadNote?: boolean;
   pathAssessment?: MentorPathAssessmentSummary | null;
 }
 

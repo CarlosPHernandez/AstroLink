@@ -8,6 +8,7 @@ import {
 } from '@/lib/mentor-booking-partition';
 import { MentorPathAssessmentPanel } from '@/components/path-assessment/mentor-path-assessment-panel';
 import { DashboardSessionTranscript } from '@/components/session/dashboard-session-transcript';
+import { SessionNoteThread } from '@/components/session/session-note-thread';
 import { formatSessionWhen } from '@/lib/format';
 import { formatOfferBookingLabel } from '@/lib/expert-offers/label';
 import type { BookingStatus } from '@/lib/types';
@@ -150,6 +151,13 @@ export function MentorConsultationCard({
               viewerRole="mentor"
               sessionLanguage={booking.sessionLanguage}
               testIdPrefix={`mentor-booking-${booking.id}`}
+            />
+            <SessionNoteThread
+              bookingId={booking.id}
+              viewerRole="mentor"
+              expertName={mentorName}
+              buyerName={booking.menteeName}
+              initiallyUnread={Boolean(booking.hasUnreadNote)}
             />
           </div>
         </>

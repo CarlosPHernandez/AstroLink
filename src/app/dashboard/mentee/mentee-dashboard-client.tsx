@@ -19,6 +19,7 @@ import {
   type SessionCompGrantBannerGrant,
 } from '@/components/booking/session-comp-grant-banner';
 import { DashboardSessionTranscript } from '@/components/session/dashboard-session-transcript';
+import { SessionNoteThread } from '@/components/session/session-note-thread';
 import { formatSessionWhen } from '@/lib/format';
 import {
   canShowJoinControl,
@@ -324,6 +325,13 @@ export default function MenteeDashboardClient({
             <PostSessionReviewClient
               bookingId={booking.id}
               alreadySubmitted={Boolean(booking.hasSubmittedReview)}
+            />
+            <SessionNoteThread
+              bookingId={booking.id}
+              viewerRole="mentee"
+              expertName={booking.mentorName}
+              buyerName={session.fullName}
+              initiallyUnread={Boolean(booking.hasUnreadNote)}
             />
           </>
         ) : null}

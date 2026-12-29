@@ -17,6 +17,7 @@ export interface MenteeBookingView {
   durationMinutes?: number; // from slider for 1:1; shown in cards + used for prorated price
   offerTitle?: string | null;
   sessionLanguage?: 'spoken' | 'asl';
+  hasUnreadNote?: boolean;
   /** True when mentee already left session feedback for this booking. */
   hasSubmittedReview?: boolean;
 }
