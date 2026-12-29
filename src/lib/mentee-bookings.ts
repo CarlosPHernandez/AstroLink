@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { unreadNoteBookingIds } from '@/lib/booking-message-store';
 import type { MenteeBookingView, PartitionedMenteeBookings } from '@/lib/booking-partition';
 import { supabaseAdmin } from '@/lib/supabase';
 import type { BriefingPayload } from '@/lib/types';
@@ -39,6 +40,8 @@ export async function listMenteeBookings(menteeId: string): Promise<MenteeBookin
     }
   }
 
+  const unreadNotes = await unreadNoteBookingIds(bookingIds, menteeId);
+
   return data.map((row) => {
     const mentor = row.mentors as { full_name: string } | null;
     return {
@@ -53,6 +56,7 @@ export async function listMenteeBookings(menteeId: string): Promise<MenteeBookin
       durationMinutes: row.duration_minutes ?? undefined,
       offerTitle: (row.offer_snapshot as { title?: string } | null)?.title ?? null,
       sessionLanguage: row.session_language === 'asl' ? 'asl' : 'spoken',
+      hasUnreadNote: unreadNotes.has(row.id),
       hasSubmittedReview: reviewedBookingIds.has(row.id),
     };
   });
