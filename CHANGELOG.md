@@ -2,6 +2,13 @@
 
 All notable changes to AstroLink are documented in this file.
 
+## [0.25.0.0] - 2026-12-28
+
+### Added
+- After a completed session, the expert can leave a private note from the mentor dashboard. The buyer reads it on their dashboard and can reply.
+- The buyer gets an email that a note is waiting, with a link to the dashboard. The note text stays out of the email.
+- The note is limited to 4,000 characters. The expert writes first. The thread stops at 30 messages.
+
 ## [0.24.0.0] - 2026-12-03
 
 ### Added
